@@ -49,6 +49,30 @@ function Invoke-Reg {
 
 New-Item -ItemType Directory -Force -Path $ProfileDir, $BackupDir | Out-Null
 
+$config = $null
+$configDirty = $false
+if (Test-Path $ConfigFile) {
+    $config = Get-Content $ConfigFile -Raw | ConvertFrom-Json
+}
+if ($null -eq $config) {
+    $config = [pscustomobject]@{
+        launchExe = $DefaultLaunchExe
+        profiles  = [pscustomobject]@{}
+    }
+    $configDirty = $true
+}
+if (-not $config.PSObject.Properties['profiles'] -or $null -eq $config.profiles) {
+    $config | Add-Member -NotePropertyName 'profiles' -NotePropertyValue ([pscustomobject]@{}) -Force
+    $configDirty = $true
+}
+if (-not $config.profiles.PSObject.Properties[$Name]) {
+    $config.profiles | Add-Member -NotePropertyName $Name -NotePropertyValue ([pscustomobject]@{ args = @() })
+    $configDirty = $true
+}
+if ($configDirty) {
+    $config | ConvertTo-Json -Depth 10 | Set-Content -Path $ConfigFile -Encoding UTF8
+}
+
 if ($Action -eq 'Apply') {
     Write-Host "Apply: $Name -> $RegKeyPath"
 
@@ -97,17 +121,12 @@ if ($Action -eq 'Apply') {
 
     if ($Launch) {
         $exe = $DefaultLaunchExe
+        if ($config.PSObject.Properties['launchExe'] -and $config.launchExe) {
+            $exe = $config.launchExe
+        }
         $profileArgs = @()
-        if (Test-Path $ConfigFile) {
-            $config = Get-Content $ConfigFile -Raw | ConvertFrom-Json
-            if ($config.PSObject.Properties['launchExe'] -and $config.launchExe) {
-                $exe = $config.launchExe
-            }
-            if ($config.PSObject.Properties['profiles'] -and
-                $config.profiles.PSObject.Properties[$Name] -and
-                $config.profiles.$Name.PSObject.Properties['args']) {
-                $profileArgs = @($config.profiles.$Name.args)
-            }
+        if ($config.profiles.$Name.PSObject.Properties['args']) {
+            $profileArgs = @($config.profiles.$Name.args)
         }
         if (-not (Test-Path $exe)) {
             throw "launch.exe not found: $exe. Set 'launchExe' in $ConfigFile"
