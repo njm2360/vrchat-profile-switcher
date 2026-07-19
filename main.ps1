@@ -10,7 +10,11 @@ param(
     [ValidateSet('Apply', 'Save')]
     [string]$Action,
 
-    [switch]$Force
+    [switch]$Force,
+
+    [switch]$Launch,
+
+    [string[]]$LaunchArgs = @()
 )
 
 Set-StrictMode -Version Latest
@@ -20,12 +24,18 @@ if ($Name -eq 'backup') {
     throw "Profile name 'backup' is reserved for the backup directory."
 }
 
+if ($Launch -and $Action -ne 'Apply') {
+    throw "-Launch is only valid with -Action Apply."
+}
+
 $RegKeyPath = 'HKCU\Software\VRChat\vrchat'
 $RegKeyPS = 'HKCU:\Software\VRChat\vrchat'
 $ProfileRoot = Join-Path $env:LocalAppData 'VRChatProfileSwitcher'
 $ProfileDir = Join-Path $ProfileRoot $Name
 $BackupDir = Join-Path $ProfileRoot 'backup'
 $RegFile = Join-Path $ProfileDir 'vrchat.reg'
+$ConfigFile = Join-Path $ProfileRoot 'config.json'
+$DefaultLaunchExe = "${env:ProgramFiles(x86)}\Steam\steamapps\common\VRChat\launch.exe"
 $Timestamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $BackupKeep = 10
 
@@ -85,7 +95,36 @@ if ($Action -eq 'Apply') {
         Write-Host '  registry: no saved profile, snapshotted current state'
     }
 
-    Write-Host 'Done. Start VRChat now.'
+    if ($Launch) {
+        $exe = $DefaultLaunchExe
+        $profileArgs = @()
+        if (Test-Path $ConfigFile) {
+            $config = Get-Content $ConfigFile -Raw | ConvertFrom-Json
+            if ($config.PSObject.Properties['launchExe'] -and $config.launchExe) {
+                $exe = $config.launchExe
+            }
+            if ($config.PSObject.Properties['profiles'] -and
+                $config.profiles.PSObject.Properties[$Name] -and
+                $config.profiles.$Name.PSObject.Properties['args']) {
+                $profileArgs = @($config.profiles.$Name.args)
+            }
+        }
+        if (-not (Test-Path $exe)) {
+            throw "launch.exe not found: $exe. Set 'launchExe' in $ConfigFile"
+        }
+        $allArgs = @($profileArgs + $LaunchArgs | Where-Object { $_ })
+        if ($allArgs.Count -gt 0) {
+            Start-Process -FilePath $exe -ArgumentList $allArgs
+        }
+        else {
+            Start-Process -FilePath $exe
+        }
+        Write-Host "  launch:   $exe $($allArgs -join ' ')"
+        Write-Host 'Done.'
+    }
+    else {
+        Write-Host 'Done. Start VRChat now.'
+    }
 }
 else {
     Write-Host "Save: $Name <- $RegKeyPath"

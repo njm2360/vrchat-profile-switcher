@@ -23,26 +23,54 @@ Windows PowerShell 5.1以降で動きます。管理者権限は不要です(HKC
 
 ```powershell
 # VRChat起動前にプロファイルを反映
-.\vrc-profile.ps1 -Name main -Action Apply
+.\main.ps1 -Name main -Action Apply
 
 # (いつも通りVRChatを起動してプレイ)
 
 # 現在の設定をプロファイルへ保存(プレイ中でも終了後でもよい)
-.\vrc-profile.ps1 -Name main -Action Save
+.\main.ps1 -Name main -Action Save
 ```
 
 2窓で別設定にする場合:
 
 ```powershell
-.\vrc-profile.ps1 -Name main -Action Apply
+.\main.ps1 -Name main -Action Apply
 # 1窓目を起動(--profile=0 など)
 
-.\vrc-profile.ps1 -Name sub -Action Apply
+.\main.ps1 -Name sub -Action Apply
 # Apply完了後、すぐに2窓目を起動(--profile=1 など)
 # Applyが終わるまで1窓目側の設定はいじらないこと
 ```
 
 `-Force` を付けると確認プロンプトを省略します。
+
+## 起動まで行う (-Launch)
+
+`-Launch` を付けると、Apply完了後にそのままVRChatを起動します。
+
+```powershell
+.\main.ps1 -Name main -Action Apply -Launch
+.\main.ps1 -Name sub  -Action Apply -Launch
+```
+
+`-LaunchArgs` で実行引数を追加できます(下記configの引数の後ろに連結されます)。
+
+```powershell
+.\main.ps1 -Name sub -Action Apply -Launch -LaunchArgs '--no-vr'
+```
+
+launch.exeのパスとプロファイル別の起動引数は `%LocalAppData%\VRChatProfileSwitcher\config.json` で指定できます。
+ファイルが無ければ標準のSteamインストール先を引数なしで起動します。
+
+```json
+{
+  "launchExe": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\VRChat\\launch.exe",
+  "profiles": {
+    "main": { "args": ["--profile=0"] },
+    "sub":  { "args": ["--profile=1", "--no-vr"] }
+  }
+}
+```
 
 ## 保存先とバックアップ
 
